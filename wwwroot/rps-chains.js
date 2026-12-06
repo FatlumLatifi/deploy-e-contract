@@ -90,6 +90,28 @@ export const SUPP_Chains =
     ]
   },
   {
+    "key": "CELO",
+    "chainId": 42220,
+    "chainIdHex": "0xa4ec",
+    "name": "Celo",
+    "rpcUrl": "https://forno.celo.org",
+    "explorer": "https://celoscan.io",
+    "tokens": [
+      {
+        "name": "Tether USD",
+        "symbol": "USDT",
+        "decimals": 6,
+        "address": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e"
+      },
+      {
+        "name": "Mento Dollar",
+        "symbol": "USDM",
+        "decimals": 18,
+        "address": "0x765DE816845861e75A25fCA122bb6898B8B1282a"
+     }
+    ]
+  },
+  {
   "key": "BNB",
   "chainId": 56,
   "chainIdHex": "0x38",
