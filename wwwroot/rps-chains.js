@@ -1,0 +1,233 @@
+
+/**
+ * @typedef {Object} TokenConfig
+ * @property {string} symbol
+ * @property {number} decimals
+ * @property {`0x${string}`} address
+ */
+
+/**
+ * @typedef {Object} ChainConfig
+ * @property {string} key
+ * @property {number} chainId
+ * @property {`0x${string}`} chainIdHex
+ * @property {string} name
+ * @property {string} rpcUrl
+ * @property {string} explorer
+ * @property {TokenConfig[]} tokens
+ */
+
+
+/** @type {ChainConfig[]} */
+export const SUPP_Chains = 
+[
+  {
+    "key": "ARB",
+    "chainId": 42161,
+    "chainIdHex": "0xa4b1",
+    "name": "Arbitrum One",
+    "rpcUrl": "https://arb1.arbitrum.io/rpc",
+    "explorer": "https://arbiscan.io",
+    "tokens": [
+      {
+        "name": "Tether USD",
+        "symbol": "USDT",
+        "decimals": 6,
+        "address": "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",
+        "rps": "0xC47eEc87fEAd730f829E3e30452E448Fe8b893d5"
+      },
+      {
+        "name": "USD Coin",
+        "symbol": "USDC",
+        "decimals": 6,
+        "address": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+        "rps": "0xd76636259C1418B8CE7C8e508b516Da9828e084e"
+      }
+    ]
+  },
+  {
+    "key": "OP",
+    "chainId": 10,
+    "chainIdHex": "0xa",
+    "name": "Optimism",
+    "rpcUrl": "https://mainnet.optimism.io",
+    "explorer": "https://optimistic.etherscan.io",
+    "tokens": [
+      {
+        "name": "Tether USD",
+        "symbol": "USDT",
+        "decimals": 6,
+        "address": "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58"
+      },
+      {
+        "name": "USD Coin",
+        "symbol": "USDC",
+        "decimals": 6,
+        "address": "0x0b2C639c533813f4Aa9D7837CaF62653d097Ff85"
+      }
+    ]
+  },
+  {
+    "key": "WORLD",
+    "chainId": 480,
+    "chainIdHex": "0x1e0",
+    "name": "World Chain",
+    "rpcUrl": "https://worldchain-mainnet.g.alchemy.com/public",
+    "explorer": "https://worldscan.org",
+    "tokens": [
+      {
+        "name": "World Coin",
+        "symbol": "WORLD",
+        "decimals": 18,
+        "address": "0x2cFc85d8E48F8EAB294be644d9E25C3030863003"
+      },
+      {
+        "name": "USD Coin",
+        "symbol": "USDC",
+        "decimals": 6,
+        "address": "0x79A02482A880bCE3F13e09Da970dC34db4CD24d1"
+      }
+    ]
+  },
+  {
+  "key": "BNB",
+  "chainId": 56,
+  "chainIdHex": "0x38",
+  "name": "BNB Smart Chain",
+  "rpcUrl": "https://bsc-dataseed.bnbchain.org",
+  "explorer": "https://bscscan.com",
+  "tokens": [
+    {
+      "name": "BSC-USD",
+      "symbol": "BSCUSD",
+      "decimals": 18,
+      "address": "0x55d398326f99059fF775485246999027B3197955"
+    }
+  ]
+},
+  {
+    "key": "POL",
+    "chainId": 137,
+    "chainIdHex": "0x89",
+    "name": "Polygon",
+    "rpcUrl": "https://polygon.drpc.org",
+    "explorer": "https://polygonscan.com",
+    "tokens": [
+          {
+        "name": "Tether USD",
+        "symbol": "USDT",
+        "decimals": 6,
+        "address": "0xc2132D05D31c914a87C6611C10748AEb04B58e8F"
+      }
+    ]
+  },
+  {
+    "key": "BASE",
+    "chainId": 8453,
+    "chainIdHex": "0x2105",
+    "name": "Base",
+    "rpcUrl": "https://mainnet.base.org",
+    "explorer": "https://basescan.org",
+    "tokens": [
+      {
+        "name": "USD Coin",
+        "symbol": "USDC",
+        "decimals": 6,
+        "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+      },
+        {
+        "name": "EUR Coin",
+        "symbol": "EURC",
+        "decimals": 6,
+        "address": "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42"
+      }
+    ]
+  }
+];
+
+
+export const TESTCHAINS = [{
+    "key": "ARB_TEST",
+    "chainId": 421614,
+    "chainIdHex": "0x66eee",
+    "name": "Arbitrum Sepolia",
+    "rpcUrl": "https://sepolia-rollup.arbitrum.io/rpc",
+    "explorer": "https://sepolia.arbiscan.io",
+    "tokens": [
+      {
+        "name": "USD Coin",
+        "symbol": "USDC",
+        "decimals": 6,
+        "address": "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d"
+      }
+    ]
+  },
+  {
+    "key": "OP_TEST",
+    "chainId": 11155420,
+    "chainIdHex": "0xaa37dc",
+    "name": "Optimism Sepolia",
+    "rpcUrl": "https://sepolia.optimism.io",
+    "explorer": "https://sepolia-optimism.etherscan.io",
+    "tokens": [
+      {
+        "name": "USD Coin",
+        "symbol": "USDC",
+        "decimals": 6,
+        "address": "0x5fd84259d66Cd46123540766Be93DFE6D43130D7"
+      }
+    ]
+  },
+  {
+    "key": "POL_TEST",
+    "chainId": 80002,
+    "chainIdHex": "0x13882",
+    "name": "Polygon Amoy",
+    "rpcUrl": "https://polygon-amoy.drpc.org",
+    "explorer": "https://amoy.polygonscan.com",
+    "tokens": [
+      {
+        "name": "USD Coin",
+        "symbol": "USDC",
+        "decimals": 6,
+        "address": "0x41E94Eb019C0762f9B4134ddD237FC13bFfA855C"
+      }
+    ]
+  },
+  {
+    "key": "TEMPO_TEST",
+    "chainId": 42431,
+    "chainIdHex": "0xa5bf",
+    "name": "Tempo Moderato",
+    "rpcUrl": "https://rpc.moderato.tempo.xyz",
+    "explorer": "https://scan.moderato.tempo.xyz",
+    "tokens": [
+      {
+        "name": "oUSD",
+        "symbol": "oUSD",
+        "decimals": 6,
+        "address": "0x20c0000000000000000000006a37da5c996874be"
+      }
+    ]
+  }];
+
+/** @type {ChainConfig} */
+export const DEVCHAIN = {
+  key:"OUSD",
+  chainId: 31337,
+  chainIdHex: '0x7a69',
+  name: 'Local Devchain',
+  rpcUrl: 'http://127.0.0.1:8545',
+  explorer: '',
+  tokens: [
+    {
+      address: '0xdc64a140aa3e981100a9beca4e685f962f0cf6c9',
+      symbol: 'MockUSD',
+      name: "Mock USD",
+      decimals: 6
+    }
+  ]
+};
+
+export const TEST_PRIVATE_KEY_1 = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
+export const TEST_PRIVATE_KEY_2 = "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a";
