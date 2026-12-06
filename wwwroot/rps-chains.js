@@ -94,7 +94,7 @@ export const SUPP_Chains =
     "chainId": 42220,
     "chainIdHex": "0xa4ec",
     "name": "Celo",
-    "rpcUrl": "https://forno.celo.org",
+    "rpcUrl": "https://celo.drpc.org",
     "explorer": "https://celoscan.io",
     "tokens": [
       {
