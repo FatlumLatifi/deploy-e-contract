@@ -57,6 +57,7 @@
     }
     input[type="text"],
     input[type="file"],
+    select,
     textarea {
       width: 100%;
       background: var(--bg);
@@ -132,9 +133,15 @@
       </div>
     </div>
 
-    <div style="margin-bottom: 1rem;">
-      <label for="constructorArgs">Constructor Args (JSON array, optional)</label>
-      <input type="text" id="constructorArgs" placeholder='e.g. ["0x1234...", 420]' />
+    <div class="grid">
+      <div>
+        <label for="networkSelect">Target Network</label>
+        <select id="networkSelect"></select>
+      </div>
+      <div>
+        <label for="constructorArgs">Constructor Args (JSON array, optional)</label>
+        <input type="text" id="constructorArgs" placeholder='e.g. ["0x1234...", 420]' />
+      </div>
     </div>
 
     <div>
@@ -156,14 +163,35 @@
   </main>
 
   <script type="module">
+    import * as Chains from "/rps-chains.js";
+
+    const allChains = [...Chains.SUPP_Chains, Chains.DEVCHAIN];
+
     const abiFileInput = document.getElementById("abiFile");
     const binFileInput = document.getElementById("binFile");
+    const networkSelect = document.getElementById("networkSelect");
     const constructorArgsInput = document.getElementById("constructorArgs");
     const abiTextInput = document.getElementById("abiText");
     const binTextInput = document.getElementById("binText");
     const publishBtn = document.getElementById("publishBtn");
     const statusEl = document.getElementById("status");
     const outputEl = document.getElementById("output");
+
+    // Populate network selector from rps-chains.js + wallet option
+    networkSelect.insertAdjacentHTML(
+      "beforeend",
+      `<option value="wallet">Wallet Current Network</option>`
+    );
+    allChains.forEach((chain, idx) => {
+      networkSelect.insertAdjacentHTML(
+        "beforeend",
+        `<option value="${idx}">${chain.name} (${chain.chainId})</option>`
+      );
+    });
+    const arbIndex = allChains.findIndex((c) => c.chainId === 42161);
+    if (arbIndex >= 0) {
+      networkSelect.value = String(arbIndex);
+    }
 
     abiFileInput.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
@@ -199,10 +227,55 @@
       return `0x${cleaned}`;
     }
 
+    /**
+     * Switches or adds the selected ChainConfig in window.ethereum.
+     * @returns {Promise<Chains.ChainConfig | null>}
+     */
+    async function ensureTargetNetwork() {
+      if (networkSelect.value === "wallet") return null;
+
+      const chain = allChains[Number(networkSelect.value)];
+      if (!chain) return null;
+
+      const currentHex = await window.ethereum.request({ method: "eth_chainId" });
+      if (currentHex?.toLowerCase() === chain.chainIdHex.toLowerCase()) {
+        return chain;
+      }
+
+      statusEl.textContent = `Switching wallet to ${chain.name}...`;
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: chain.chainIdHex }],
+        });
+      } catch (switchErr) {
+        if (switchErr?.code === 4902 || switchErr?.data?.originalError?.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [
+              {
+                chainId: chain.chainIdHex,
+                chainName: chain.name,
+                nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+                rpcUrls: [chain.rpcUrl],
+                blockExplorerUrls: chain.explorer ? [chain.explorer] : [],
+              },
+            ],
+          });
+        } else {
+          throw switchErr;
+        }
+      }
+
+      return chain;
+    }
+
     async function publishCreate(abi, bytecode, args) {
       if (!window.ethereum) {
         throw new Error("No wallet provider found (window.ethereum is undefined).");
       }
+
+      const selectedChain = await ensureTargetNetwork();
 
       const provider = new ethers.BrowserProvider(window.ethereum);
       await provider.send("eth_requestAccounts", []);
@@ -226,6 +299,10 @@
         throw new Error("Transaction mined, but no contractAddress was returned in the receipt.");
       }
 
+      const explorerUrl = selectedChain?.explorer
+        ? `${selectedChain.explorer}/address/${receipt.contractAddress}`
+        : "";
+
       return {
         method: "CREATE",
         contractAddress: receipt.contractAddress,
@@ -233,6 +310,8 @@
         txHash: txResponse.hash,
         blockNumber: receipt.blockNumber,
         chainId: network.chainId.toString(),
+        chainName: selectedChain?.name ?? "",
+        explorerUrl,
       };
     }
 
