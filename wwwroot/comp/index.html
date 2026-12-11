@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Publish .ABI &amp; .BIN (CREATE)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1115;
+      --panel: #171a21;
+      --border: #2a2f3a;
+      --text: #e6e9ef;
+      --muted: #9aa4b2;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --err: #f87171;
+      --ok: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+    main {
+      width: 100%;
+      max-width: 720px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    h1 {
+      margin: 0 0 1.25rem;
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    @media (max-width: 600px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    input[type="text"],
+    input[type="file"],
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.6rem 0.75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+    }
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+      margin-bottom: 1rem;
+      line-height: 1.4;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.65rem 1.2rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .status {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    pre {
+      margin: 0;
+      padding: 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      min-height: 80px;
+    }
+    .error { color: var(--err); }
+    .success { color: var(--ok); }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+</head>
+<body>
+  <main>
+    <h1>publish-contract (CREATE)</h1>
+
+    <div class="grid">
+      <div>
+        <label for="abiFile">Upload .abi File (JSON)</label>
+        <input type="file" id="abiFile" accept=".abi,.json,application/json,text/plain" />
+      </div>
+      <div>
+        <label for="binFile">Upload .bin File (Hex Bytecode)</label>
+        <input type="file" id="binFile" accept=".bin,.hex,text/plain" />
+      </div>
+    </div>
+
+    <div style="margin-bottom: 1rem;">
+      <label for="constructorArgs">Constructor Args (JSON array, optional)</label>
+      <input type="text" id="constructorArgs" placeholder='e.g. ["0x1234...", 420]' />
+    </div>
+
+    <div>
+      <label for="abiText">ABI JSON</label>
+      <textarea id="abiText" spellcheck="false" placeholder='[{"inputs":[],"stateMutability":"nonpayable","type":"constructor"}]'></textarea>
+    </div>
+
+    <div>
+      <label for="binText">Bytecode (.bin hex)</label>
+      <textarea id="binText" spellcheck="false" placeholder="6080604052..."></textarea>
+    </div>
+
+    <div class="actions">
+      <button id="publishBtn" type="button">Publish (CREATE)</button>
+      <span id="status" class="status">Ready</span>
+    </div>
+
+    <pre id="output">Output will appear here...</pre>
+  </main>
+
+  <script type="module">
+    const abiFileInput = document.getElementById("abiFile");
+    const binFileInput = document.getElementById("binFile");
+    const constructorArgsInput = document.getElementById("constructorArgs");
+    const abiTextInput = document.getElementById("abiText");
+    const binTextInput = document.getElementById("binText");
+    const publishBtn = document.getElementById("publishBtn");
+    const statusEl = document.getElementById("status");
+    const outputEl = document.getElementById("output");
+
+    abiFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      abiTextInput.value = await file.text();
+    });
+
+    binFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      binTextInput.value = (await file.text()).trim();
+    });
+
+    function parseAbi(rawAbi) {
+      const parsed = JSON.parse(rawAbi);
+      // Support either a raw ABI array or an artifact object with an .abi property
+      const abi = Array.isArray(parsed) ? parsed : parsed?.abi;
+      if (!Array.isArray(abi)) {
+        throw new Error("ABI must be a valid JSON array.");
+      }
+      return abi;
+    }
+
+    function normalizeBytecode(rawBin) {
+      // Strip whitespace and optional "0x" prefix, then re-prefix with "0x"
+      const cleaned = rawBin.trim().replace(/^0x/i, "").replace(/\s+/g, "");
+      if (!cleaned) {
+        throw new Error("Bytecode (.bin) is empty.");
+      }
+      if (!/^[0-9a-fA-F]+$/.test(cleaned) || cleaned.length % 2 !== 0) {
+        throw new Error("Bytecode (.bin) must be valid even-length hex.");
+      }
+      return `0x${cleaned}`;
+    }
+
+    async function publishCreate(abi, bytecode, args) {
+      if (!window.ethereum) {
+        throw new Error("No wallet provider found (window.ethereum is undefined).");
+      }
+
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      await provider.send("eth_requestAccounts", []);
+      const signer = await provider.getSigner();
+      const network = await provider.getNetwork();
+
+      // Standard CREATE deployment via ContractFactory (to = null transaction)
+      const factory = new ethers.ContractFactory(abi, bytecode, signer);
+      const deployTx = await factory.getDeployTransaction(...args);
+
+      statusEl.textContent = "Confirm transaction in wallet...";
+      const txResponse = await signer.sendTransaction({
+        ...deployTx,
+        to: null,
+      });
+
+      statusEl.textContent = "Waiting for confirmation...";
+      const receipt = await txResponse.wait();
+
+      if (!receipt?.contractAddress) {
+        throw new Error("Transaction mined, but no contractAddress was returned in the receipt.");
+      }
+
+      return {
+        method: "CREATE",
+        contractAddress: receipt.contractAddress,
+        deployer: await signer.getAddress(),
+        txHash: txResponse.hash,
+        blockNumber: receipt.blockNumber,
+        chainId: network.chainId.toString(),
+      };
+    }
+
+    publishBtn.addEventListener("click", async () => {
+      outputEl.className = "";
+      outputEl.textContent = "";
+      publishBtn.disabled = true;
+
+      try {
+        const abi = parseAbi(abiTextInput.value);
+        const bytecode = normalizeBytecode(binTextInput.value);
+
+        let args = [];
+        const rawArgs = constructorArgsInput.value.trim();
+        if (rawArgs) {
+          args = JSON.parse(rawArgs);
+          if (!Array.isArray(args)) {
+            throw new Error("Constructor args must be a valid JSON array.");
+          }
+        }
+
+        const result = await publishCreate(abi, bytecode, args);
+        statusEl.textContent = "Published";
+        outputEl.className = "success";
+        outputEl.textContent = JSON.stringify(result, null, 2);
+      } catch (err) {
+        statusEl.textContent = "Failed";
+        outputEl.className = "error";
+        outputEl.textContent = err.message || String(err);
+      } finally {
+        publishBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
