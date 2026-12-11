@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/rocket_flat.svg" />
+  <title>Deploy Solidity Contract (CREATE2)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1115;
+      --panel: #171a21;
+      --border: #2a2f3a;
+      --text: #e6e9ef;
+      --muted: #9aa4b2;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --err: #f87171;
+      --ok: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+    main {
+      width: 100%;
+      max-width: 760px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    h1 {
+      margin: 0 0 1.25rem;
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    @media (max-width: 600px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    input[type="text"],
+    input[type="file"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.6rem 0.75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.875rem;
+    }
+    textarea {
+      min-height: 240px;
+      resize: vertical;
+      margin-bottom: 1rem;
+      line-height: 1.45;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.65rem 1.2rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .status {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    pre {
+      margin: 0;
+      padding: 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      min-height: 80px;
+    }
+    .error { color: var(--err); }
+    .success { color: var(--ok); }
+  </style>
+  <!-- ethers v6 from cdnjs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+</head>
+<body>
+  <main>
+    <h1>deploy-contract (CREATE2)</h1>
+
+    <div class="grid">
+      <div>
+        <label for="solFile">Load .sol File</label>
+        <input type="file" id="solFile" accept=".sol,.txt,text/plain"/>
+      </div>
+      <div>
+        <label for="networkSelect">Target Network</label>
+        <select id="networkSelect"></select>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label for="contractName">Contract Name (exact match)</label>
+        <input type="text" id="contractName" placeholder="MyContract" />
+      </div>
+      <div>
+        <label for="constructorArgs">Constructor Args (JSON array, optional)</label>
+        <input type="text" id="constructorArgs" placeholder='e.g. ["Hello", 100]' />
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label for="create2Salt">CREATE2 Salt (text or 32-byte 0x hex)</label>
+        <input type="text" id="create2Salt" placeholder="my-salt-v1 or 0x..." />
+      </div>
+      <div>
+        <label for="create2Factory">CREATE2 Factory Address</label>
+        <input type="text" id="create2Factory" />
+      </div>
+    </div>
+
+    <div>
+      <label for="solSource">Solidity Source</label>
+      <textarea id="solSource" spellcheck="false">// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract SimpleStorage {
+    uint256 public value;
+
+    constructor(uint256 _initialValue) {
+        value = _initialValue;
+    }
+
+    function setValue(uint256 _newValue) external {
+        value = _newValue;
+    }
+}</textarea>
+    </div>
+
+    <div class="actions">
+      <button id="deployBtn" type="button">Compile &amp; Deploy (CREATE2)</button>
+      <span id="status" class="status">Ready</span>
+    </div>
+
+    <pre id="output">Output will appear here...</pre>
+  </main>
+
+  <script type="module">
+    import * as Chains from "/rps-chains.js";
+
+    const SOLJSON_URL =
+      "https://binaries.soliditylang.org/emscripten-wasm32/solc-emscripten-wasm32-v0.8.26+commit.8a97fa7a.js";
+    const DEFAULT_CREATE2_FACTORY = "0x4e59b44847b379578588920ca78fbf26c0b4956c";
+
+    const allChains = [...Chains.SUPP_Chains, Chains.DEVCHAIN];
+
+    const solFileInput = document.getElementById("solFile");
+    const networkSelect = document.getElementById("networkSelect");
+    const contractNameInput = document.getElementById("contractName");
+    const constructorArgsInput = document.getElementById("constructorArgs");
+    const create2SaltInput = document.getElementById("create2Salt");
+    const create2FactoryInput = document.getElementById("create2Factory");
+    const solSourceInput = document.getElementById("solSource");
+    const deployBtn = document.getElementById("deployBtn");
+    const statusEl = document.getElementById("status");
+    const outputEl = document.getElementById("output");
+
+    contractNameInput.value = "SimpleStorage";
+    constructorArgsInput.value = "[420]";
+    create2SaltInput.value = "simple-storage-v1";
+    create2FactoryInput.value = DEFAULT_CREATE2_FACTORY;
+
+    // Populate network selector from rps-chains.js + wallet option
+    networkSelect.insertAdjacentHTML(
+      "beforeend",
+      `<option value="wallet">Wallet Current Network</option>`
+    );
+    allChains.forEach((chain, idx) => {
+      networkSelect.insertAdjacentHTML(
+        "beforeend",
+        `<option value="${idx}">${chain.name} (${chain.chainId})</option>`
+      );
+    });
+    const arbIndex = allChains.findIndex((c) => c.chainId === 42161);
+    if (arbIndex >= 0) {
+      networkSelect.value = String(arbIndex);
+    }
+
+    solFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      solSourceInput.value = await file.text();
+      contractNameInput.value = file.name.split(".")[0];
+    });
+
+    function normalizeSalt(rawSalt) {
+      const trimmed = rawSalt.trim();
+      if (!trimmed) {
+        return ethers.ZeroHash;
+      }
+      if (ethers.isHexString(trimmed)) {
+        if (ethers.dataLength(trimmed) !== 32) {
+          throw new Error(
+            `Hex salt must be exactly 32 bytes (66 chars including 0x), got ${ethers.dataLength(trimmed)} bytes.`
+          );
+        }
+        return ethers.hexlify(trimmed);
+      }
+      // Hash arbitrary UTF-8 strings into a 32-byte salt
+      return ethers.keccak256(ethers.toUtf8Bytes(trimmed));
+    }
+
+    /**
+     * Switches or adds the selected ChainConfig in window.ethereum.
+     * @returns {Promise<Chains.ChainConfig | null>}
+     */
+    async function ensureTargetNetwork() {
+      if (networkSelect.value === "wallet") return null;
+
+      const chain = allChains[Number(networkSelect.value)];
+      if (!chain) return null;
+
+      const currentHex = await window.ethereum.request({ method: "eth_chainId" });
+      if (currentHex?.toLowerCase() === chain.chainIdHex.toLowerCase()) {
+        return chain;
+      }
+
+      statusEl.textContent = `Switching wallet to ${chain.name}...`;
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: chain.chainIdHex }],
+        });
+      } catch (switchErr) {
+        if (switchErr?.code === 4902 || switchErr?.data?.originalError?.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [
+              {
+                chainId: chain.chainIdHex,
+                chainName: chain.name,
+                nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+                rpcUrls: [chain.rpcUrl],
+                blockExplorerUrls: chain.explorer ? [chain.explorer] : [],
+              },
+            ],
+          });
+        } else {
+          throw switchErr;
+        }
+      }
+
+      return chain;
+    }
+
+    const workerCode = `
+      let compileFn = null;
+
+      self.onmessage = async (e) => {
+        const { id, soljsonUrl, standardInput } = e.data;
+        try {
+          if (!compileFn) {
+            importScripts(soljsonUrl);
+            if (self.Module && self.Module.calledRun !== true) {
+              await new Promise((resolve) => {
+                const prev = self.Module.onRuntimeInitialized;
+                self.Module.onRuntimeInitialized = () => {
+                  if (prev) prev();
+                  resolve();
+                };
+              });
+            }
+            compileFn = self.Module.cwrap("solidity_compile", "string", ["string", "number", "number"]);
+          }
+          const rawOutput = compileFn(JSON.stringify(standardInput), 0, 0);
+          self.postMessage({ id, ok: true, output: JSON.parse(rawOutput) });
+        } catch (err) {
+          self.postMessage({ id, ok: false, error: err.message || String(err) });
+        }
+      };
+    `;
+
+    const compilerWorker = new Worker(
+      URL.createObjectURL(new Blob([workerCode], { type: "application/javascript" }))
+    );
+
+    let reqId = 0;
+    const pendingCompiles = new Map();
+
+    compilerWorker.onmessage = (e) => {
+      const { id, ok, output, error } = e.data;
+      const pending = pendingCompiles.get(id);
+      if (!pending) return;
+      pendingCompiles.delete(id);
+      ok ? pending.resolve(output) : pending.reject(new Error(error));
+    };
+
+    function compileInWorker(source) {
+      const id = ++reqId;
+      const standardInput = {
+        language: "Solidity",
+        sources: {
+          "Contract.sol": { content: source },
+        },
+        settings: {
+          outputSelection: {
+            "*": {
+              "*": ["abi", "evm.bytecode.object"],
+            },
+          },
+        },
+      };
+
+      return new Promise((resolve, reject) => {
+        pendingCompiles.set(id, { resolve, reject });
+        compilerWorker.postMessage({ id, soljsonUrl: SOLJSON_URL, standardInput });
+      });
+    }
+
+    async function compileAndDeployCreate2(source, contractName, args = [], rawSalt = "", rawFactory = DEFAULT_CREATE2_FACTORY) {
+      if (!window.ethereum) {
+        throw new Error("No injected wallet found (window.ethereum is undefined).");
+      }
+
+      const factoryAddress = ethers.getAddress(rawFactory.trim() || DEFAULT_CREATE2_FACTORY);
+      const saltBytes32 = normalizeSalt(rawSalt);
+
+      const compiledOutput = await compileInWorker(source);
+
+      const errors = compiledOutput.errors?.filter((err) => err.severity === "error");
+      if (errors?.length) {
+        throw new Error(errors.map((e) => e.formattedMessage).join("\n"));
+      }
+
+      const contractArtifact = compiledOutput.contracts?.["Contract.sol"]?.[contractName];
+      if (!contractArtifact) {
+        const available = Object.keys(compiledOutput.contracts?.["Contract.sol"] || {});
+        throw new Error(
+          `Contract "${contractName}" not found. Available contracts: ${available.join(", ") || "none"}`
+        );
+      }
+
+      const abi = contractArtifact.abi;
+      const rawBytecode = contractArtifact.evm.bytecode.object;
+      if (!rawBytecode) {
+        throw new Error(`Contract "${contractName}" produced empty bytecode (abstract or interface).`);
+      }
+
+      const bytecodeHex = rawBytecode.startsWith("0x") ? rawBytecode : `0x${rawBytecode}`;
+      const iface = new ethers.Interface(abi);
+      const encodedArgs = args.length ? iface.encodeDeploy(args) : "0x";
+      const initCode = ethers.concat([bytecodeHex, encodedArgs]);
+      const initCodeHash = ethers.keccak256(initCode);
+      const predictedAddress = ethers.getCreate2Address(factoryAddress, saltBytes32, initCodeHash);
+
+      const selectedChain = await ensureTargetNetwork();
+
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+      const network = await provider.getNetwork();
+
+      const factoryCode = await provider.getCode(factoryAddress);
+      if (!factoryCode || factoryCode === "0x") {
+        throw new Error(
+          `CREATE2 factory ${factoryAddress} has no code on chain ${network.chainId.toString()}.`
+        );
+      }
+
+      const existingTargetCode = await provider.getCode(predictedAddress);
+      if (existingTargetCode && existingTargetCode !== "0x") {
+        throw new Error(
+          `Contract already exists at predicted CREATE2 address ${predictedAddress}. Change the salt, constructor args, or bytecode.`
+        );
+      }
+
+      statusEl.textContent = "Confirm CREATE2 transaction in wallet...";
+      // Arachnid's deterministic deployment proxy expects: 32-byte salt + initCode
+      const txResponse = await signer.sendTransaction({
+        to: factoryAddress,
+        data: ethers.concat([saltBytes32, initCode]),
+      });
+
+      statusEl.textContent = "Waiting for transaction confirmation...";
+      const receipt = await txResponse.wait();
+
+      const deployedCode = await provider.getCode(predictedAddress);
+      if (!deployedCode || deployedCode === "0x") {
+        throw new Error(
+          `Transaction mined (${txResponse.hash}), but no code was found at ${predictedAddress}. CREATE2 may have reverted.`
+        );
+      }
+
+      const explorerUrl = selectedChain?.explorer
+        ? `${selectedChain.explorer}/address/${predictedAddress}`
+        : "";
+
+      return {
+        method: "CREATE2",
+        address: predictedAddress,
+        factory: factoryAddress,
+        salt: saltBytes32,
+        initCodeHash,
+        txHash: txResponse.hash,
+        blockNumber: receipt?.blockNumber ?? null,
+        chainId: network.chainId.toString(),
+        chainName: selectedChain?.name ?? "",
+        explorerUrl,
+        abi,
+      };
+    }
+
+    deployBtn.addEventListener("click", async () => {
+      outputEl.className = "";
+      outputEl.textContent = "";
+      deployBtn.disabled = true;
+
+      try {
+        const source = solSourceInput.value.trim();
+        const contractName = contractNameInput.value.trim();
+        const rawArgs = constructorArgsInput.value.trim();
+        const rawSalt = create2SaltInput.value;
+        const rawFactory = create2FactoryInput.value;
+
+        if (!source) throw new Error("Solidity source is empty.");
+        if (!contractName) throw new Error("Contract name is required.");
+
+        let args = [];
+        if (rawArgs) {
+          args = JSON.parse(rawArgs);
+          if (!Array.isArray(args)) {
+            throw new Error("Constructor args must be a valid JSON array.");
+          }
+        }
+
+        statusEl.textContent = "Loading WASM compiler & compiling...";
+        const result = await compileAndDeployCreate2(source, contractName, args, rawSalt, rawFactory);
+
+        statusEl.textContent = "Deployed via CREATE2";
+        outputEl.className = "success";
+        outputEl.textContent = JSON.stringify(result, null, 2);
+      } catch (err) {
+        statusEl.textContent = "Failed";
+        outputEl.className = "error";
+        outputEl.textContent = err.message || String(err);
+      } finally {
+        deployBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
