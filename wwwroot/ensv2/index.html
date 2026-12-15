@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENSv2 Direct .eth Registrar</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e14;
+      --card: #131822;
+      --border: #252e3f;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #388bfd;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --err: #f85149;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+    main {
+      width: 100%;
+      max-width: 540px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: grid;
+      gap: 14px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: grid; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+    input, select, button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0d1117;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    button {
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #1f2937; border-color: var(--border); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .panel {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.85rem;
+      display: grid;
+      gap: 6px;
+      word-break: break-all;
+    }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .err { color: var(--err); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <div>
+      <h1>ENSv2 Direct Registrar</h1>
+      <div class="sub">Ethereum Mainnet <code>ETHRegistrar</code> (0xd6d8...cc81)</div>
+    </div>
+
+    <button id="connectBtn">Connect Wallet (Switch to Ethereum Mainnet)</button>
+    <div id="walletInfo" class="panel mono">Not connected</div>
+
+    <div class="row">
+      <label>
+        Name Label (without .eth)
+        <input id="labelInput" placeholder="e.g. satoshi" autocomplete="off" />
+      </label>
+      <label>
+        Duration (Years)
+        <select id="yearsSelect">
+          <option value="1">1 Year ($8/yr for 5+ chars)</option>
+          <option value="2">2 Years (12.5% off)</option>
+          <option value="3">3 Years (~31% off)</option>
+          <option value="6">6 Years (~44% off)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="row">
+      <label>
+        Payment Token (Mainnet ERC-20)
+        <select id="tokenSelect">
+          <option value="USDC">USDC (0xA0b8...eB48)</option>
+          <option value="DAI">DAI (0x6B17...1d0F)</option>
+        </select>
+      </label>
+      <label>
+        Resolver
+        <input id="resolverInput" class="mono" value="0x66f9f566ff2f26309c1bd9134388478a801da3e1" />
+      </label>
+    </div>
+
+    <button id="checkBtn" class="secondary">1. Check Availability &amp; Price</button>
+    <div id="quoteBox" class="panel">Enter a label and click check.</div>
+
+    <div class="row">
+      <button id="approveBtn" disabled>2. Approve ERC-20</button>
+      <button id="commitBtn" disabled>3. Commit</button>
+    </div>
+
+    <button id="registerBtn" disabled>4. Register .eth Name</button>
+    <div id="statusBox" class="panel mono">Ready.</div>
+  </main>
+
+  <script type="module">
+    import { SUPP_Chains } from '../rps-chains.js';
+    import 'https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.5/ethers.umd.min.js';
+
+    const { ethers } = window;
+
+    // Extend imported chains module with Ethereum Mainnet (chainId 1) for L1 ENSv2 registration
+    const ETH_MAINNET = {
+      key: 'ETH',
+      chainId: 1,
+      chainIdHex: '0x1',
+      name: 'Ethereum Mainnet',
+      rpcUrl: 'https://ethereum-rpc.publicnode.com',
+      explorer: 'https://etherscan.io',
+      tokens: [
+        { name: 'USD Coin', symbol: 'USDC', decimals: 6, address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' },
+        { name: 'Dai Stablecoin', symbol: 'DAI', decimals: 18, address: '0x6B175474E89094C44Da98b954EedeAC495271d0F' }
+      ]
+    };
+    const ALL_CHAINS = [ETH_MAINNET, ...SUPP_Chains];
+    const L1 = ALL_CHAINS.find((c) => c.chainId === 1);
+
+    // ENSv2 Mainnet Deployments (docs.ens.domains/learn/deployments)
+    const ETH_REGISTRAR_ADDRESS = '0xd6d8369e55c94ae8afa714e6cf7ab5be54d5cc81';
+    const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+    const ZERO_BYTES32 = '0x0000000000000000000000000000000000000000000000000000000000000000';
+    const YEAR_SECONDS = 31536000n;
+
+    const ETH_REGISTRAR_ABI = [
+      'function isAvailable(string label) view returns (bool)',
+      'function getRegisterPrice(string label, uint64 duration, address paymentToken) view returns (uint256 base, uint256 premium)',
+      'function makeCommitment(string label, address owner, bytes32 secret, address subregistry, address resolver, uint64 duration, bytes32 referrer) pure returns (bytes32)',
+      'function commit(bytes32 commitment)',
+      'function commitmentAt(bytes32 commitment) view returns (uint256)',
+      'function MIN_COMMITMENT_AGE() view returns (uint256)',
+      'function register(string label, address owner, bytes32 secret, address subregistry, address resolver, uint64 duration, address paymentToken, bytes32 referrer) returns (uint256 tokenId)'
+    ];
+
+    const ERC20_ABI = [
+      'function allowance(address owner, address spender) view returns (uint256)',
+      'function balanceOf(address owner) view returns (uint256)',
+      'function approve(address spender, uint256 amount) returns (bool)'
+    ];
+
+    const readProvider = new ethers.JsonRpcProvider(L1.rpcUrl);
+    const readRegistrar = new ethers.Contract(ETH_REGISTRAR_ADDRESS, ETH_REGISTRAR_ABI, readProvider);
+
+    let browserProvider = null;
+    let signer = null;
+    let userAddress = null;
+    let currentQuote = null;
+    let countdownTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+    const setStatus = (msg, cls = '') => {
+      $('statusBox').className = `panel mono ${cls}`;
+      $('statusBox').textContent = msg;
+    };
+
+    function getSelectedToken() {
+      const sym = $('tokenSelect').value;
+      return L1.tokens.find((t) => t.symbol === sym);
+    }
+
+    function getStorageKey(label, owner) {
+      return `ensv2_commit_${owner.toLowerCase()}_${label.toLowerCase()}`;
+    }
+
+    async function ensureMainnet() {
+      const net = await browserProvider.getNetwork();
+      if (Number(net.chainId) !== L1.chainId) {
+        await window.ethereum.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: L1.chainIdHex }]
+        });
+        browserProvider = new ethers.BrowserProvider(window.ethereum);
+        signer = await browserProvider.getSigner();
+      }
+    }
+
+    $('connectBtn').onclick = async () => {
+      try {
+        if (!window.ethereum) throw new Error('No injected EVM wallet detected.');
+        browserProvider = new ethers.BrowserProvider(window.ethereum);
+        await browserProvider.send('eth_requestAccounts', []);
+        await ensureMainnet();
+        signer = await browserProvider.getSigner();
+        userAddress = await signer.getAddress();
+        $('walletInfo').innerHTML = `<span class="ok">Connected (${L1.name}):</span> ${userAddress}`;
+        setStatus('Wallet ready on Ethereum Mainnet.', 'ok');
+      } catch (err) {
+        setStatus(err.shortMessage || err.message, 'err');
+      }
+    };
+
+    $('checkBtn').onclick = async () => {
+      try {
+        const label = $('labelInput').value.trim().toLowerCase().replace(/\.eth$/, '');
+        $('labelInput').value = label;
+        if (!label) throw new Error('Enter a valid label.');
+
+        const years = BigInt($('yearsSelect').value);
+        const duration = years * YEAR_SECONDS;
+        const token = getSelectedToken();
+        const resolver = $('resolverInput').value.trim();
+
+        setStatus('Querying ENSv2 ETHRegistrar...');
+        const available = await readRegistrar.isAvailable(label);
+        if (!available) {
+          $('quoteBox').innerHTML = `<span class="err">${label}.eth is NOT available.</span>`;
+          $('approveBtn').disabled = true;
+          $('commitBtn').disabled = true;
+          $('registerBtn').disabled = true;
+          setStatus('Name unavailable.', 'err');
+          return;
+        }
+
+        const [base, premium] = await readRegistrar.getRegisterPrice(label, duration, token.address);
+        const totalCost = base + premium;
+        const formatted = ethers.formatUnits(totalCost, token.decimals);
+
+        currentQuote = { label, duration, token, resolver, totalCost };
+        $('quoteBox').innerHTML = `
+          <div><strong class="ok">${label}.eth is available</strong></div>
+          <div>Total Cost: <strong>${formatted} ${token.symbol}</strong> (Base: ${ethers.formatUnits(base, token.decimals)}, Premium: ${ethers.formatUnits(premium, token.decimals)})</div>
+        `;
+
+        $('approveBtn').disabled = !signer;
+        $('commitBtn').disabled = !signer;
+
+        if (userAddress) {
+          const saved = localStorage.getItem(getStorageKey(label, userAddress));
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            startCommitCountdown(parsed.commitment);
+          }
+        }
+        setStatus('Quote updated. Approve token and submit commitment.', 'ok');
+      } catch (err) {
+        setStatus(err.shortMessage || err.message, 'err');
+      }
+    };
+
+    $('approveBtn').onclick = async () => {
+      try {
+        if (!signer || !currentQuote) throw new Error('Connect wallet and check price first.');
+        await ensureMainnet();
+        const { token, totalCost } = currentQuote;
+        const erc20 = new ethers.Contract(token.address, ERC20_ABI, signer);
+
+        const allowance = await erc20.allowance(userAddress, ETH_REGISTRAR_ADDRESS);
+        if (allowance >= totalCost) {
+          setStatus(`Sufficient ${token.symbol} allowance already granted.`, 'ok');
+          return;
+        }
+
+        setStatus(`Approving ${ethers.formatUnits(totalCost, token.decimals)} ${token.symbol}...`);
+        const tx = await erc20.approve(ETH_REGISTRAR_ADDRESS, totalCost);
+        await tx.wait();
+        setStatus(`Approved! Tx: ${L1.explorer}/tx/${tx.hash}`, 'ok');
+      } catch (err) {
+        setStatus(err.shortMessage || err.message, 'err');
+      }
+    };
+
+    async function startCommitCountdown(commitment) {
+      if (countdownTimer) clearInterval(countdownTimer);
+      const minAge = Number(await readRegistrar.MIN_COMMITMENT_AGE());
+      const committedAt = Number(await readRegistrar.commitmentAt(commitment));
+      if (!committedAt) return;
+
+      const tick = () => {
+        const now = Math.floor(Date.now() / 1000);
+        const remaining = committedAt + minAge - now;
+        if (remaining <= 0) {
+          clearInterval(countdownTimer);
+          $('registerBtn').disabled = false;
+          setStatus('Commitment mature (≥ 60s). You can click "4. Register .eth Name" now!', 'ok');
+        } else {
+          $('registerBtn').disabled = true;
+          setStatus(`Commitment mined. Wait ${remaining}s before registering...`, 'warn');
+        }
+      };
+      tick();
+      countdownTimer = setInterval(tick, 1000);
+    }
+
+    $('commitBtn').onclick = async () => {
+      try {
+        if (!signer || !currentQuote) throw new Error('Connect wallet and check price first.');
+        await ensureMainnet();
+        const { label, duration, resolver } = currentQuote;
+        const registrar = new ethers.Contract(ETH_REGISTRAR_ADDRESS, ETH_REGISTRAR_ABI, signer);
+
+        const secret = ethers.hexlify(ethers.randomBytes(32));
+        const commitment = await registrar.makeCommitment(
+          label,
+          userAddress,
+          secret,
+          ZERO_ADDRESS,
+          resolver,
+          duration,
+          ZERO_BYTES32
+        );
+
+        localStorage.setItem(
+          getStorageKey(label, userAddress),
+          JSON.stringify({ label, owner: userAddress, secret, resolver, duration: duration.toString(), commitment })
+        );
+
+        setStatus('Submitting commit transaction...');
+        const tx = await registrar.commit(commitment);
+        await tx.wait();
+        await startCommitCountdown(commitment);
+      } catch (err) {
+        setStatus(err.shortMessage || err.message, 'err');
+      }
+    };
+
+    $('registerBtn').onclick = async () => {
+      try {
+        if (!signer || !currentQuote) throw new Error('Connect wallet and check price first.');
+        await ensureMainnet();
+        const { label, token } = currentQuote;
+        const savedRaw = localStorage.getItem(getStorageKey(label, userAddress));
+        if (!savedRaw) throw new Error('No saved commitment found for this label + wallet.');
+
+        const saved = JSON.parse(savedRaw);
+        const registrar = new ethers.Contract(ETH_REGISTRAR_ADDRESS, ETH_REGISTRAR_ABI, signer);
+
+        setStatus(`Registering ${label}.eth...`);
+        const tx = await registrar.register(
+          saved.label,
+          saved.owner,
+          saved.secret,
+          ZERO_ADDRESS,
+          saved.resolver,
+          BigInt(saved.duration),
+          token.address,
+          ZERO_BYTES32
+        );
+        await tx.wait();
+        localStorage.removeItem(getStorageKey(label, userAddress));
+        setStatus(`Success! Registered ${label}.eth: ${L1.explorer}/tx/${tx.hash}`, 'ok');
+      } catch (err) {
+        setStatus(err.shortMessage || err.message, 'err');
+      }
+    };
+  </script>
+</body>
+</html>
