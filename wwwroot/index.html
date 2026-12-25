@@ -178,7 +178,7 @@ contract SimpleStorage {
     const SOLJSON_URL =
       "https://binaries.soliditylang.org/emscripten-wasm32/solc-emscripten-wasm32-v0.8.26+commit.8a97fa7a.js";
 
-    const allChains = [...Chains.SUPP_Chains, Chains.DEVCHAIN];
+    const allChains = [...Chains.SUPP_Chains, ...Chains.TESTCHAINS, Chains.DEVCHAIN];
 
     const solFileInput = document.getElementById("solFile");
     const networkSelect = document.getElementById("networkSelect");

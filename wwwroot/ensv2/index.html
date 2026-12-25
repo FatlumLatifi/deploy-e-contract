@@ -127,7 +127,7 @@
   </main>
 
   <script type="module">
-    import { SUPP_Chains } from '../rps-chains.js';
+    import { SUPP_Chains, TESTCHAINS, DEVCHAIN } from '../rps-chains.js';
     import 'https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.5/ethers.umd.min.js';
 
     const { ethers } = window;
@@ -145,7 +145,7 @@
         { name: 'Dai Stablecoin', symbol: 'DAI', decimals: 18, address: '0x6B175474E89094C44Da98b954EedeAC495271d0F' }
       ]
     };
-    const ALL_CHAINS = [ETH_MAINNET, ...SUPP_Chains];
+    const ALL_CHAINS = [ETH_MAINNET, ...SUPP_Chains, ...TESTCHAINS, DEVCHAIN];
     const L1 = ALL_CHAINS.find((c) => c.chainId === 1);
 
     // ENSv2 Mainnet Deployments (docs.ens.domains/learn/deployments)
