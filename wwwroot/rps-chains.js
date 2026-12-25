@@ -251,7 +251,43 @@ export const TESTCHAINS = [{
       "address": "0x20c0000000000000000000006a37da5c996874be"
     }
   ]
-}];
+},
+{
+  "key": "CELO_TEST",
+  "chainId": 11142220,
+  "chainIdHex": "0xaa044c",
+  "name": "Celo Sepolia",
+  "rpcUrl": "https://forno.celo-sepolia.celo-testnet.org",
+  "explorer": "https://celo-sepolia.blockscout.com",
+  "tokens": [
+    {
+      "name": "USDC",
+      "symbol": "USDC",
+      "decimals": 6,
+      "address": "0x01c5c0122039549ad1493b8220cabedd739bc44e"
+    }
+  ],
+  "games": {
+    
+  }
+},
+{
+  "key": "UNICHAIN_TEST",
+  "chainId": 1301,
+  "chainIdHex": "0x515",
+  "name": "Unichain Sepolia",
+  "rpcUrl": "https://sepolia.unichain.org",
+  "explorer": "https://sepolia.uniscan.xyz",
+  "tokens": [
+    {
+      "name": "USDC",
+      "symbol": "USDC",
+      "decimals": 6,
+      "address": "0x31d0220469e10c4e71834a79b1f276d740d3768f"
+    }
+  ]
+}
+];
 
 /** @type {ChainConfig} */
 export const DEVCHAIN = {
