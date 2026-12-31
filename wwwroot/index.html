@@ -1,418 +1,477 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-	<link rel="icon" type="image/svg+xml" href="/rocket_flat.svg" />
-  <title>Deploy Solidity Contract</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>viem Raw Bytecode Deployer (Injected Wallet Only)</title>
   <style>
     :root {
-      color-scheme: dark;
-      --bg: #0f1115;
-      --panel: #171a21;
-      --border: #2a2f3a;
-      --text: #e6e9ef;
-      --muted: #9aa4b2;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --err: #f87171;
-      --ok: #4ade80;
+      --bg: #0b0f17;
+      --panel: rgba(20, 27, 41, 0.86);
+      --text: #e6edf7;
+      --muted: #8fa1bd;
+      --accent: #4ea1ff;
+      --ok: #2ecc71;
+      --err: #ff5c77;
+      --border: rgba(255, 255, 255, 0.12);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 2rem 1rem;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
+      padding: 24px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: radial-gradient(circle at 15% 10%, #162238, var(--bg) 60%);
       color: var(--text);
-      display: flex;
-      justify-content: center;
     }
-    main {
-      width: 100%;
-      max-width: 760px;
+    .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1.5rem;
+      border-radius: 14px;
+      padding: 18px;
+      backdrop-filter: blur(10px);
     }
-    h1 {
-      margin: 0 0 1.25rem;
-      font-size: 1.25rem;
-      font-weight: 600;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-      margin-bottom: 1rem;
-    }
-    @media (max-width: 600px) {
-      .grid { grid-template-columns: 1fr; }
-    }
-    label {
-      display: block;
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-bottom: 0.35rem;
-    }
-    input[type="text"],
-    input[type="file"],
-    select,
-    textarea {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 0.6rem 0.75rem;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.875rem;
-    }
-    textarea {
-      min-height: 240px;
-      resize: vertical;
-      margin-bottom: 1rem;
-      line-height: 1.45;
-    }
-    .actions {
+    h1 { margin: 0 0 6px; font-size: 18px; }
+    .card-header {
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 1rem;
+      margin-bottom: 12px;
+      gap: 10px;
     }
+    .card-title { font-size: 14px; font-weight: bold; }
+    .sub { color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(7, 11, 18, 0.85);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
     button {
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      padding: 0.65rem 1.2rem;
-      font-size: 0.9rem;
-      font-weight: 600;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(78, 161, 255, 0.18);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
       cursor: pointer;
     }
-    button:hover:not(:disabled) {
-      background: var(--accent-hover);
-    }
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-    .status {
-      font-size: 0.85rem;
+    button:hover { background: rgba(78, 161, 255, 0.3); }
+    button.secondary { background: rgba(255, 255, 255, 0.06); }
+    button.danger { background: rgba(255, 92, 119, 0.15); border-color: rgba(255, 92, 119, 0.35); }
+    button.danger:hover { background: rgba(255, 92, 119, 0.3); }
+    button.deploy-all { background: rgba(46, 204, 113, 0.22); border-color: rgba(46, 204, 113, 0.45); }
+    button.deploy-all:hover { background: rgba(46, 204, 113, 0.38); }
+    .pill {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 11px;
       color: var(--muted);
     }
+    #contractsList { display: grid; gap: 16px; }
     pre {
       margin: 0;
-      padding: 1rem;
-      background: var(--bg);
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(5, 8, 14, 0.9);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.82rem;
       white-space: pre-wrap;
       word-break: break-all;
-      min-height: 80px;
+      font-size: 12px;
+      max-height: 320px;
+      overflow: auto;
     }
-    .error { color: var(--err); }
-    .success { color: var(--ok); }
+    .ok { color: var(--ok); }
+    .err { color: var(--err); }
   </style>
-  <!-- ethers v6 from cdnjs -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
 </head>
 <body>
-  <main>
-    <h1>deploy-contract <a href="/comp"> Already compiled? </a> <a href="/viem"> Alternative on Viem </a></h1>
+  <div class="wrap">
+    <div class="card">
+      <h1>Bytecode Deployer (Injected Wallet Only)  <a href="/written.html"> Uncompiled? </a></h1>
+      <div class="sub">No ABI required. Uses <code>window.ethereum</code> only. Encodes constructor args from param types + values and sends raw contract-creation txs.</div>
 
-    <div class="grid">
-      <div>
-        <label for="solFile">Load .sol File</label>
-        <input type="file" id="solFile" accept=".sol,.txt,text/plain"/>
+      <div class="grid">
+        <label>
+          Chain ID (override, 0 = wallet chain)
+          <input id="chainId" type="number" value="0" />
+        </label>
+        <label>
+          Tx Type
+          <select id="txType">
+            <option value="legacy" selected>Legacy (type 0x0 - gasPrice)</option>
+            <option value="eip1559">EIP-1559 (maxFee / priority)</option>
+          </select>
+        </label>
+        <label>
+          Gas Price (gwei, legacy, blank = auto)
+          <input id="gasPriceGwei" placeholder="auto" />
+        </label>
+        <label>
+          Max Fee / Priority (gwei, EIP-1559)
+          <input id="maxFeeGwei" placeholder="maxFee,maxPriority (e.g. 3,1)" />
+        </label>
       </div>
-      <div>
-        <label for="networkSelect">Target Network</label>
-        <select id="networkSelect"></select>
+
+      <div class="grid" style="margin-top: 12px;">
+        <label>
+          Starting Nonce (blank = pending)
+          <input id="nonce" placeholder="auto" />
+        </label>
+        <label>
+          Gas Limit (blank = estimate)
+          <input id="gasLimit" placeholder="auto" />
+        </label>
+        <label>
+          Gas Multiplier (headroom)
+          <input id="gasMult" type="number" step="0.05" value="1.2" />
+        </label>
+        <label>
+          Default Value (native token, e.g. 0)
+          <input id="valueEth" value="0" />
+        </label>
+      </div>
+
+      <div class="row">
+        <button id="btnConnect" type="button">Connect Wallet</button>
+        <button id="btnAddContract" type="button">+ Add Contract</button>
+        <button id="btnDeployAll" type="button" class="deploy-all">Deploy All Contracts</button>
+        <span class="pill" id="walletStatus">Wallet: not connected</span>
       </div>
     </div>
 
-    <div class="grid">
-      <div>
-        <label for="contractName">Contract Name (exact match)</label>
-        <input type="text" id="contractName" placeholder="MyContract" />
-      </div>
-      <div>
-        <label for="constructorArgs">Constructor Args (JSON array, optional)</label>
-        <input type="text" id="constructorArgs" placeholder='e.g. ["Hello", 100]' />
-      </div>
+    <div id="contractsList"></div>
+
+    <div class="card">
+      <div class="sub">Output</div>
+      <pre id="log">Ready.</pre>
     </div>
-
-    <div>
-      <label for="solSource">Solidity Source</label>
-      <textarea id="solSource" spellcheck="false">// SPDX-License-Identifier: MIT
-pragma solidity ^0.8.20;
-
-contract SimpleStorage {
-    uint256 public value;
-
-    constructor(uint256 _initialValue) {
-        value = _initialValue;
-    }
-
-    function setValue(uint256 _newValue) external {
-        value = _newValue;
-    }
-}</textarea>
-    </div>
-
-    <div class="actions">
-      <button id="deployBtn" type="button">Compile &amp; Deploy</button>
-      <span id="status" class="status">Ready</span>
-    </div>
-
-    <pre id="output">Output will appear here...</pre>
-  </main>
+  </div>
 
   <script type="module">
-    import * as Chains from "/rps-chains.js";
+    import {
+      createPublicClient,
+      createWalletClient,
+      custom,
+      encodeAbiParameters,
+      parseAbiParameters,
+      parseEther,
+      parseGwei,
+    } from "https://esm.sh/viem@2";
 
-    const SOLJSON_URL =
-      "https://binaries.soliditylang.org/emscripten-wasm32/solc-emscripten-wasm32-v0.8.26+commit.8a97fa7a.js";
+    const $ = (id) => document.getElementById(id);
+    const logEl = $("log");
+    const contractsList = $("contractsList");
+    let contractCounter = 0;
 
-    const allChains = [...Chains.SUPP_Chains, ...Chains.TESTCHAINS, Chains.DEVCHAIN];
-
-    const solFileInput = document.getElementById("solFile");
-    const networkSelect = document.getElementById("networkSelect");
-    const contractNameInput = document.getElementById("contractName");
-    const constructorArgsInput = document.getElementById("constructorArgs");
-    const solSourceInput = document.getElementById("solSource");
-    const deployBtn = document.getElementById("deployBtn");
-    const statusEl = document.getElementById("status");
-    const outputEl = document.getElementById("output");
-
-    contractNameInput.value = "SimpleStorage";
-    constructorArgsInput.value = "[420]";
-
-    // Populate network selector from rps-chains.js + wallet option
-    networkSelect.insertAdjacentHTML(
-      "beforeend",
-      `<option value="wallet">Wallet Current Network</option>`
-    );
-    allChains.forEach((chain, idx) => {
-      networkSelect.insertAdjacentHTML(
-        "beforeend",
-        `<option value="${idx}">${chain.name} (${chain.chainId})</option>`
-      );
-    });
-    const arbIndex = allChains.findIndex((c) => c.chainId === 42161);
-    if (arbIndex >= 0) {
-      networkSelect.value = String(arbIndex);
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[c]));
     }
 
-    solFileInput.addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      solSourceInput.value = await file.text();
-      
-      contractNameInput.value = file.name.split(".")[0];
-    });
-
-    /**
-     * Switches or adds the selected ChainConfig in window.ethereum.
-     * @returns {Promise<Chains.ChainConfig | null>}
-     */
-    async function ensureTargetNetwork() {
-      if (networkSelect.value === "wallet") return null;
-
-      const chain = allChains[Number(networkSelect.value)];
-      if (!chain) return null;
-
-      const currentHex = await window.ethereum.request({ method: "eth_chainId" });
-      if (currentHex?.toLowerCase() === chain.chainIdHex.toLowerCase()) {
-        return chain;
-      }
-
-      statusEl.textContent = `Switching wallet to ${chain.name}...`;
-      try {
-        await window.ethereum.request({
-          method: "wallet_switchEthereumChain",
-          params: [{ chainId: chain.chainIdHex }],
-        });
-      } catch (switchErr) {
-        if (switchErr?.code === 4902 || switchErr?.data?.originalError?.code === 4902) {
-          await window.ethereum.request({
-            method: "wallet_addEthereumChain",
-            params: [
-              {
-                chainId: chain.chainIdHex,
-                chainName: chain.name,
-                nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-                rpcUrls: [chain.rpcUrl],
-                blockExplorerUrls: chain.explorer ? [chain.explorer] : [],
-              },
-            ],
-          });
-        } else {
-          throw switchErr;
-        }
-      }
-
-      return chain;
+    function log(msg, cls = "") {
+      const line = `[${new Date().toISOString().slice(11, 19)}] ${msg}`;
+      logEl.innerHTML += `\n<span class="${cls}">${escapeHtml(line)}</span>`;
+      logEl.scrollTop = logEl.scrollHeight;
     }
 
-    const workerCode = `
-      let compileFn = null;
+    function requireEthereum() {
+      if (!window.ethereum) {
+        throw new Error("No injected wallet found (window.ethereum is missing)");
+      }
+      return window.ethereum;
+    }
 
-      self.onmessage = async (e) => {
-        const { id, soljsonUrl, standardInput } = e.data;
-        try {
-          if (!compileFn) {
-            importScripts(soljsonUrl);
-            if (self.Module && self.Module.calledRun !== true) {
-              await new Promise((resolve) => {
-                const prev = self.Module.onRuntimeInitialized;
-                self.Module.onRuntimeInitialized = () => {
-                  if (prev) prev();
-                  resolve();
-                };
-              });
-            }
-            compileFn = self.Module.cwrap("solidity_compile", "string", ["string", "number", "number"]);
-          }
-          const rawOutput = compileFn(JSON.stringify(standardInput), 0, 0);
-          self.postMessage({ id, ok: true, output: JSON.parse(rawOutput) });
-        } catch (err) {
-          self.postMessage({ id, ok: false, error: err.message || String(err) });
+    function parseTypes(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) return [];
+      if (trimmed.startsWith("[")) {
+        const arr = JSON.parse(trimmed);
+        if (!Array.isArray(arr)) throw new Error("paramTypes must be a JSON array");
+        return arr.map((x) => String(x).trim()).filter(Boolean);
+      }
+      return trimmed.split(",").map((x) => x.trim()).filter(Boolean);
+    }
+
+    function parseArgs(raw, types) {
+      const trimmed = raw.trim();
+      if (!types.length) return [];
+      if (!trimmed) throw new Error("Constructor params required for paramTypes");
+      const arr = JSON.parse(trimmed);
+      if (!Array.isArray(arr) || arr.length !== types.length) {
+        throw new Error(`Expected ${types.length} params, got ${Array.isArray(arr) ? arr.length : 0}`);
+      }
+      return arr.map((val, i) => {
+        const t = types[i];
+        if (t.startsWith("uint") || t.startsWith("int")) {
+          if (Array.isArray(val)) return val.map(BigInt);
+          return BigInt(val);
         }
-      };
-    `;
-
-    const compilerWorker = new Worker(
-      URL.createObjectURL(new Blob([workerCode], { type: "application/javascript" }))
-    );
-
-    let reqId = 0;
-    const pendingCompiles = new Map();
-
-    compilerWorker.onmessage = (e) => {
-      const { id, ok, output, error } = e.data;
-      const pending = pendingCompiles.get(id);
-      if (!pending) return;
-      pendingCompiles.delete(id);
-      ok ? pending.resolve(output) : pending.reject(new Error(error));
-    };
-
-    function compileInWorker(source) {
-      const id = ++reqId;
-      const standardInput = {
-        language: "Solidity",
-        sources: {
-          "Contract.sol": { content: source },
-        },
-        settings: {
-          outputSelection: {
-            "*": {
-              "*": ["abi", "evm.bytecode.object"],
-            },
-          },
-        },
-      };
-
-      return new Promise((resolve, reject) => {
-        pendingCompiles.set(id, { resolve, reject });
-        compilerWorker.postMessage({ id, soljsonUrl: SOLJSON_URL, standardInput });
+        return val;
       });
     }
 
-    async function compileAndDeploy(source, contractName, args = []) {
-      if (!window.ethereum) {
-        throw new Error("No injected wallet found (window.ethereum is undefined).");
+    function buildInitCode(card) {
+      let bc = card.querySelector(".c-bytecode").value.trim().replace(/\s+/g, "");
+      if (!bc) throw new Error("Bytecode is required");
+      if (!bc.startsWith("0x")) bc = "0x" + bc;
+      if (!/^0x[0-9a-fA-F]+$/.test(bc) || bc.length % 2 !== 0) {
+        throw new Error("Invalid hex bytecode");
       }
 
-      const compiledOutput = await compileInWorker(source);
+      const types = parseTypes(card.querySelector(".c-paramTypes").value);
+      if (!types.length) return bc;
 
-      const errors = compiledOutput.errors?.filter((err) => err.severity === "error");
-      if (errors?.length) {
-        throw new Error(errors.map((e) => e.formattedMessage).join("\n"));
-      }
-
-      const contractArtifact = compiledOutput.contracts?.["Contract.sol"]?.[contractName];
-      if (!contractArtifact) {
-        const available = Object.keys(compiledOutput.contracts?.["Contract.sol"] || {});
-        throw new Error(
-          `Contract "${contractName}" not found. Available contracts: ${available.join(", ") || "none"}`
-        );
-      }
-
-      const abi = contractArtifact.abi;
-      const bytecode = contractArtifact.evm.bytecode.object;
-      if (!bytecode) {
-        throw new Error(`Contract "${contractName}" produced empty bytecode (abstract or interface).`);
-      }
-
-      const selectedChain = await ensureTargetNetwork();
-
-      statusEl.textContent = "Confirm transaction in wallet...";
-      const provider = new window.ethers.BrowserProvider(window.ethereum);
-      const signer = await provider.getSigner();
-      const network = await provider.getNetwork();
-
-      const factory = new window.ethers.ContractFactory(abi, bytecode, signer);
-      const contract = await factory.deploy(...args);
-
-      statusEl.textContent = "Waiting for transaction confirmation...";
-      await contract.waitForDeployment();
-
-      const address = await contract.getAddress();
-      const txHash = contract.deploymentTransaction()?.hash ?? "";
-      const explorerUrl = selectedChain?.explorer
-        ? `${selectedChain.explorer}/address/${address}`
-        : "";
-
-      return {
-        address,
-        txHash,
-        chainId: network.chainId.toString(),
-        chainName: selectedChain?.name ?? "",
-        explorerUrl,
-        abi,
-      };
+      const args = parseArgs(card.querySelector(".c-paramArgs").value, types);
+      const params = parseAbiParameters(types.join(", "));
+      const encoded = encodeAbiParameters(params, args);
+      return bc + encoded.slice(2);
     }
 
-    deployBtn.addEventListener("click", async () => {
-      outputEl.className = "";
-      outputEl.textContent = "";
-      deployBtn.disabled = true;
+    async function makeClients(requestAccounts = false) {
+      const eth = requireEthereum();
+      const accounts = requestAccounts
+        ? await eth.request({ method: "eth_requestAccounts" })
+        : await eth.request({ method: "eth_accounts" });
+      const account = accounts[0];
+      if (!account) throw new Error("Connect wallet first");
 
-      try {
-        const source = solSourceInput.value.trim();
-        const contractName = contractNameInput.value.trim();
-        const rawArgs = constructorArgsInput.value.trim();
+      const walletChainHex = await eth.request({ method: "eth_chainId" });
+      const walletChainId = Number.parseInt(walletChainHex, 16);
+      const overrideChainId = Number($("chainId").value || 0);
+      const chainId = overrideChainId > 0 ? overrideChainId : walletChainId;
 
-        if (!source) throw new Error("Solidity source is empty.");
-        if (!contractName) throw new Error("Contract name is required.");
+      const chain = {
+        id: chainId,
+        name: `chain-${chainId}`,
+        nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
+        rpcUrls: { default: { http: [] } },
+      };
 
-        let args = [];
-        if (rawArgs) {
-          args = JSON.parse(rawArgs);
-          if (!Array.isArray(args)) {
-            throw new Error("Constructor args must be a valid JSON array.");
-          }
+      const transport = custom(eth);
+      const publicClient = createPublicClient({ chain, transport });
+      const walletClient = createWalletClient({ account, chain, transport });
+      return { publicClient, walletClient, account, chain };
+    }
+
+    function buildTxFields(account, initCode, estGas, valueEth, nonceOverride = null) {
+      const mult = Number($("gasMult").value || 1.2);
+      const manualGas = $("gasLimit").value.trim();
+      const gas = manualGas ? BigInt(manualGas) : (estGas * BigInt(Math.round(mult * 100))) / 100n;
+      const value = parseEther(valueEth || "0");
+      const nonceStr = $("nonce").value.trim();
+      const txType = $("txType").value;
+
+      const finalNonce = nonceOverride !== null ? nonceOverride : (nonceStr ? Number(nonceStr) : undefined);
+
+      const base = {
+        account,
+        data: initCode,
+        value,
+        gas,
+        ...(finalNonce !== undefined ? { nonce: finalNonce } : {}),
+      };
+
+      if (txType === "legacy") {
+        const gp = $("gasPriceGwei").value.trim();
+        return {
+          ...base,
+          type: "legacy",
+          ...(gp && gp !== "auto" ? { gasPrice: parseGwei(gp) } : {}),
+        };
+      }
+
+      const mf = $("maxFeeGwei").value.trim();
+      if (mf) {
+        const [maxFee, maxPriority] = mf.split(",").map((s) => s.trim());
+        return {
+          ...base,
+          type: "eip1559",
+          maxFeePerGas: parseGwei(maxFee),
+          maxPriorityFeePerGas: parseGwei(maxPriority ?? maxFee),
+        };
+      }
+      return { ...base, type: "eip1559" };
+    }
+
+    async function deployCard(card, clients, nonceOverride = null) {
+      const label = card.querySelector(".c-label").value.trim() || card.dataset.title;
+      const valueEth = card.querySelector(".c-value").value.trim() || $("valueEth").value.trim() || "0";
+      const statusEl = card.querySelector(".c-status");
+
+      statusEl.textContent = "Status: deploying...";
+      const initCode = buildInitCode(card);
+      const { publicClient, walletClient, account, chain } = clients;
+
+      log(`[${label}] Chain ${chain.id} | From ${account}`);
+      const est = await publicClient.estimateGas({
+        account,
+        data: initCode,
+        value: parseEther(valueEth),
+      });
+      const tx = buildTxFields(account, initCode, est, valueEth, nonceOverride);
+      const hash = await walletClient.sendTransaction({ ...tx, chain });
+      log(`[${label}] txHash: ${hash}`, "ok");
+
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      const ok = receipt.status === "success";
+      statusEl.textContent = ok
+        ? `Deployed: ${receipt.contractAddress}`
+        : `Failed (${hash.slice(0, 10)}...)`;
+      log(
+        `[${label}] status: ${receipt.status} | contractAddress: ${receipt.contractAddress}`,
+        ok ? "ok" : "err"
+      );
+      return receipt;
+    }
+
+    function addContractCard(defaults = {}) {
+      contractCounter += 1;
+      const id = contractCounter;
+      const card = document.createElement("div");
+      card.className = "card";
+      card.dataset.title = `Contract #${id}`;
+      card.innerHTML = `
+        <div class="card-header">
+          <div class="card-title">Contract #${id}</div>
+          <div class="row" style="margin-top: 0;">
+            <span class="pill c-status">Status: ready</span>
+            <button type="button" class="danger btn-remove">Remove</button>
+          </div>
+        </div>
+        <div class="grid">
+          <label>
+            Label (optional)
+            <input class="c-label" placeholder="e.g. Token, Vault" value="${escapeHtml(defaults.label ?? "")}" />
+          </label>
+          <label>
+            Value (native token, optional)
+            <input class="c-value" placeholder="uses default" value="${escapeHtml(defaults.value ?? "")}" />
+          </label>
+        </div>
+        <div class="grid" style="margin-top: 12px;">
+          <label>
+            Constructor Param Types (JSON array or comma-separated)
+            <input class="c-paramTypes" value='${escapeHtml(defaults.paramTypes ?? '["address", "uint256"]')}' />
+          </label>
+          <label>
+            Constructor Params (JSON array)
+            <input class="c-paramArgs" value='${escapeHtml(defaults.paramArgs ?? '["0x85059A3AC2fD7965Bc82B957BfFa47bDEb3ed533", "1000"]')}' />
+          </label>
+        </div>
+        <label style="margin-top: 12px;">
+          Creation Bytecode (0x-prefixed)
+          <textarea class="c-bytecode" placeholder="0x6080604052...">${escapeHtml(defaults.bytecode ?? "")}</textarea>
+        </label>
+        <div class="row">
+          <button type="button" class="secondary btn-preview">Preview InitCode</button>
+          <button type="button" class="secondary btn-estimate">Estimate Gas</button>
+          <button type="button" class="btn-deploy">Deploy Contract</button>
+        </div>
+      `;
+
+      card.querySelector(".btn-remove").addEventListener("click", () => {
+        if (contractsList.children.length <= 1) {
+          log("Keep at least one contract card.", "err");
+          return;
         }
+        card.remove();
+      });
 
-        statusEl.textContent = "Loading WASM compiler & compiling...";
-        const result = await compileAndDeploy(source, contractName, args);
+      card.querySelector(".btn-preview").addEventListener("click", () => {
+        try {
+          const label = card.querySelector(".c-label").value.trim() || card.dataset.title;
+          const initCode = buildInitCode(card);
+          logEl.textContent = `[${label}] initCode length: ${(initCode.length - 2) / 2} bytes\n${initCode}`;
+        } catch (e) {
+          log(e.message || String(e), "err");
+        }
+      });
 
-        statusEl.textContent = "Deployed";
-        outputEl.className = "success";
-        outputEl.textContent = JSON.stringify(result, null, 2);
-      } catch (err) {
-        statusEl.textContent = "Failed";
-        outputEl.className = "error";
-        outputEl.textContent = err.message || String(err);
-      } finally {
-        deployBtn.disabled = false;
+      card.querySelector(".btn-estimate").addEventListener("click", async () => {
+        try {
+          const label = card.querySelector(".c-label").value.trim() || card.dataset.title;
+          const valueEth = card.querySelector(".c-value").value.trim() || $("valueEth").value.trim() || "0";
+          const initCode = buildInitCode(card);
+          const { publicClient, account } = await makeClients(false);
+          const est = await publicClient.estimateGas({
+            account,
+            data: initCode,
+            value: parseEther(valueEth),
+          });
+          const mult = Number($("gasMult").value || 1.2);
+          const buffered = (est * BigInt(Math.round(mult * 100))) / 100n;
+          log(`[${label}] Estimated gas: ${est} | With ${mult}x headroom: ${buffered}`, "ok");
+        } catch (e) {
+          log(e.shortMessage || e.message || String(e), "err");
+        }
+      });
+
+      card.querySelector(".btn-deploy").addEventListener("click", async () => {
+        try {
+          const clients = await makeClients(false);
+          $("walletStatus").textContent = `Wallet: ${clients.account} (chain ${clients.chain.id})`;
+          await deployCard(card, clients);
+        } catch (e) {
+          card.querySelector(".c-status").textContent = "Status: error";
+          log(e.shortMessage || e.message || String(e), "err");
+        }
+      });
+
+      contractsList.appendChild(card);
+    }
+
+    $("btnConnect").addEventListener("click", async () => {
+      try {
+        const { account, chain } = await makeClients(true);
+        $("walletStatus").textContent = `Wallet: ${account} (chain ${chain.id})`;
+        log(`Connected ${account} on chain ${chain.id}`, "ok");
+      } catch (e) {
+        log(e.shortMessage || e.message || String(e), "err");
       }
     });
+
+    $("btnAddContract").addEventListener("click", () => {
+      addContractCard({ paramTypes: "", paramArgs: "" });
+    });
+
+    $("btnDeployAll").addEventListener("click", async () => {
+      const cards = Array.from(contractsList.children);
+      if (!cards.length) return;
+      try {
+        const clients = await makeClients(false);
+        $("walletStatus").textContent = `Wallet: ${clients.account} (chain ${clients.chain.id})`;
+
+        const baseNonceStr = $("nonce").value.trim();
+        let nextNonce = baseNonceStr ? Number(baseNonceStr) : null;
+
+        log(`Starting batch deploy of ${cards.length} contract(s)...`);
+        for (const card of cards) {
+          await deployCard(card, clients, nextNonce);
+          if (nextNonce !== null) nextNonce += 1;
+        }
+        log(`Batch deploy finished.`, "ok");
+      } catch (e) {
+        log(`Batch stopped: ${e.shortMessage || e.message || String(e)}`, "err");
+      }
+    });
+
+    // Initialize with one contract card
+    addContractCard();
   </script>
 </body>
 </html>

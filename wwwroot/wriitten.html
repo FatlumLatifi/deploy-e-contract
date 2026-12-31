@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/rocket_flat.svg" />
+  <title>Deploy Solidity Contract</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #12151b;
+      --border: #2a2f3a;
+      --text: #e6e9ef;
+      --muted: #9aa4b2;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --err: #f87171;
+      --ok: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+    main {
+      width: 100%;
+      max-width: 820px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    h1 {
+      margin: 0 0 1.25rem;
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+    h1 a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 1rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    @media (max-width: 640px) {
+      .grid, .grid-3 { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    label.check {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text);
+      font-size: 0.82rem;
+      cursor: pointer;
+      margin-bottom: 0.4rem;
+    }
+    input[type="text"],
+    input[type="number"],
+    input[type="file"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.6rem 0.75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+    }
+    input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      margin: 0;
+    }
+    textarea {
+      min-height: 240px;
+      resize: vertical;
+      margin-bottom: 1rem;
+      line-height: 1.45;
+    }
+    details {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1rem;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text);
+      user-select: none;
+    }
+    .section-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0.9rem 0 0.5rem;
+      padding-top: 0.6rem;
+      border-top: 1px solid var(--border);
+    }
+    .check-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 0.25rem 0.75rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.65rem 1.2rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #232834;
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover:not(:disabled) {
+      background: #2c3342;
+    }
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .status {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    pre {
+      margin: 0;
+      padding: 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      min-height: 80px;
+      max-height: 420px;
+      overflow: auto;
+    }
+    .error { color: var(--err); }
+    .success { color: var(--ok); }
+  </style>
+  <!-- ethers v6 from cdnjs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+</head>
+<body>
+  <main>
+    <h1>deploy-contract - <a href="/">Already compiled?</a></h1>
+
+    <div class="grid">
+      <div>
+        <label for="solFile">Load .sol File</label>
+        <input type="file" id="solFile" accept=".sol,.txt,text/plain"/>
+      </div>
+      <div>
+        <label for="networkSelect">Target Network</label>
+        <select id="networkSelect"></select>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label for="contractName">Contract Name (exact match)</label>
+        <input type="text" id="contractName" placeholder="MyContract" />
+      </div>
+      <div>
+        <label for="constructorArgs">Constructor Args (JSON array, optional)</label>
+        <input type="text" id="constructorArgs" placeholder='e.g. ["Hello", 100]' />
+      </div>
+    </div>
+
+    <!-- Compiler Settings Panel -->
+    <details open>
+      <summary>Compiler &amp; Optimizer Settings (solc Standard JSON)</summary>
+
+      <div class="section-title">Optimizer</div>
+      <div class="grid-3">
+        <div>
+          <label class="check" style="margin-top: 1.35rem;">
+            <input type="checkbox" id="optEnabled" checked />
+            Enable Optimizer
+          </label>
+        </div>
+        <div>
+          <label for="optRuns">Optimizer Runs</label>
+          <input type="number" id="optRuns" min="0" step="1" value="24587" />
+        </div>
+        <div>
+          <label class="check" style="margin-top: 1.35rem;">
+            <input type="checkbox" id="viaIR" />
+            Via IR (Yul Pipeline)
+          </label>
+        </div>
+      </div>
+
+      <details style="margin-top: 0.5rem; margin-bottom: 0.5rem;">
+        <summary style="font-size: 0.82rem; color: var(--muted);">Advanced Optimizer Details</summary>
+        <div class="check-grid" style="margin-top: 0.65rem;">
+          <label class="check"><input type="checkbox" id="optPeephole" checked /> peephole</label>
+          <label class="check"><input type="checkbox" id="optInliner" checked /> inliner</label>
+          <label class="check"><input type="checkbox" id="optJumpdestRemover" checked /> jumpdestRemover</label>
+          <label class="check"><input type="checkbox" id="optOrderLiterals" checked /> orderLiterals</label>
+          <label class="check"><input type="checkbox" id="optDeduplicate" checked /> deduplicate</label>
+          <label class="check"><input type="checkbox" id="optCse" checked /> cse</label>
+          <label class="check"><input type="checkbox" id="optConstantOptimizer" checked /> constantOptimizer</label>
+          <label class="check"><input type="checkbox" id="optYul" checked /> yul</label>
+          <label class="check"><input type="checkbox" id="optSimpleCounter" /> simpleCounterForLoopUncheckedIncrement</label>
+        </div>
+        <div class="grid" style="margin-top: 0.75rem; margin-bottom: 0;">
+          <div>
+            <label for="yulStackAllocation">yulDetails.stackAllocation</label>
+            <select id="yulStackAllocation">
+              <option value="default" selected>default (compiler chooses)</option>
+              <option value="true">true</option>
+              <option value="false">false</option>
+            </select>
+          </div>
+          <div>
+            <label for="yulOptimizerSteps">yulDetails.optimizerSteps (optional)</label>
+            <input type="text" id="yulOptimizerSteps" placeholder="blank = default sequence" />
+          </div>
+        </div>
+      </details>
+
+      <div class="section-title">Target EVM &amp; Compilation</div>
+      <div class="grid-3">
+        <div>
+          <label for="evmVersion">EVM Version</label>
+          <select id="evmVersion">
+            <option value="" selected>Default (cancun for 0.8.26)</option>
+            <option value="cancun">cancun</option>
+            <option value="shanghai">shanghai</option>
+            <option value="paris">paris</option>
+            <option value="london">london</option>
+            <option value="berlin">berlin</option>
+            <option value="istanbul">istanbul</option>
+            <option value="petersburg">petersburg</option>
+            <option value="constantinople">constantinople</option>
+            <option value="byzantium">byzantium</option>
+            <option value="spuriousDragon">spuriousDragon</option>
+            <option value="tangerineWhistle">tangerineWhistle</option>
+            <option value="homestead">homestead</option>
+          </select>
+        </div>
+        <div>
+          <label for="stopAfter">stopAfter</label>
+          <select id="stopAfter">
+            <option value="" selected>none (full compile)</option>
+            <option value="parsing">parsing</option>
+          </select>
+        </div>
+        <div>
+          <label for="revertStrings">debug.revertStrings</label>
+          <select id="revertStrings">
+            <option value="default" selected>default</option>
+            <option value="strip">strip</option>
+            <option value="debug">debug</option>
+            <option value="verboseDebug">verboseDebug</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section-title">Metadata</div>
+      <div class="grid-3">
+        <div>
+          <label for="bytecodeHash">metadata.bytecodeHash</label>
+          <select id="bytecodeHash">
+            <option value="ipfs" selected>ipfs (default)</option>
+            <option value="bzzr1">bzzr1</option>
+            <option value="none">none (no hash)</option>
+          </select>
+        </div>
+        <div>
+          <label class="check" style="margin-top: 1.35rem;">
+            <input type="checkbox" id="appendCBOR" checked />
+            metadata.appendCBOR
+          </label>
+        </div>
+        <div>
+          <label class="check" style="margin-top: 1.35rem;">
+            <input type="checkbox" id="useLiteralContent" />
+            metadata.useLiteralContent
+          </label>
+        </div>
+      </div>
+
+      <div class="section-title">Output Options</div>
+      <div class="check-grid">
+        <label class="check"><input type="checkbox" id="outMetadata" checked /> Include metadata in output</label>
+        <label class="check"><input type="checkbox" id="outBytecode" checked /> Include bytecode in output</label>
+        <label class="check"><input type="checkbox" id="outDeployedBytecode" /> Include deployedBytecode</label>
+        <label class="check"><input type="checkbox" id="outWarnings" checked /> Show compiler warnings</label>
+      </div>
+    </details>
+
+    <div>
+      <label for="solSource">Solidity Source</label>
+      <textarea id="solSource" spellcheck="false">// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract SimpleStorage {
+    uint256 public value;
+
+    constructor(uint256 _initialValue) {
+        value = _initialValue;
+    }
+
+    function setValue(uint256 _newValue) external {
+        value = _newValue;
+    }
+}</textarea>
+    </div>
+
+    <div class="actions">
+      <button id="compileOnlyBtn" type="button" class="secondary">Compile Only</button>
+      <button id="deployBtn" type="button">Compile &amp; Deploy</button>
+      <span id="status" class="status">Ready</span>
+    </div>
+
+    <pre id="output">Output will appear here...</pre>
+  </main>
+
+  <script type="module">
+    import * as Chains from "/rps-chains.js";
+
+    const SOLJSON_URL =
+      "https://binaries.soliditylang.org/emscripten-wasm32/solc-emscripten-wasm32-v0.8.26+commit.8a97fa7a.js";
+
+    const allChains = [...Chains.SUPP_Chains, ...Chains.TESTCHAINS, Chains.DEVCHAIN];
+
+    const $ = (id) => document.getElementById(id);
+
+    const solFileInput = $("solFile");
+    const networkSelect = $("networkSelect");
+    const contractNameInput = $("contractName");
+    const constructorArgsInput = $("constructorArgs");
+    const solSourceInput = $("solSource");
+    const compileOnlyBtn = $("compileOnlyBtn");
+    const deployBtn = $("deployBtn");
+    const statusEl = $("status");
+    const outputEl = $("output");
+
+    contractNameInput.value = "SimpleStorage";
+    constructorArgsInput.value = "[420]";
+
+    // Populate network selector from rps-chains.js + wallet option
+    networkSelect.insertAdjacentHTML(
+      "beforeend",
+      `<option value="wallet">Wallet Current Network</option>`
+    );
+    allChains.forEach((chain, idx) => {
+      networkSelect.insertAdjacentHTML(
+        "beforeend",
+        `<option value="${idx}">${chain.name} (${chain.chainId})</option>`
+      );
+    });
+    const arbIndex = allChains.findIndex((c) => c.chainId === 42161);
+    if (arbIndex >= 0) {
+      networkSelect.value = String(arbIndex);
+    }
+
+    solFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      solSourceInput.value = await file.text();
+      contractNameInput.value = file.name.split(".")[0];
+    });
+
+    function buildCompilerSettings() {
+      const optEnabled = $("optEnabled").checked;
+      const optRuns = Math.max(0, Number.parseInt($("optRuns").value || "24587", 10));
+
+      const yulDetails = {};
+      const yulStack = $("yulStackAllocation").value;
+      if (yulStack === "true") yulDetails.stackAllocation = true;
+      if (yulStack === "false") yulDetails.stackAllocation = false;
+      const yulSteps = $("yulOptimizerSteps").value.trim();
+      if (yulSteps) yulDetails.optimizerSteps = yulSteps;
+
+      const optimizer = {
+        enabled: optEnabled,
+        runs: Number.isNaN(optRuns) ? 24587 : optRuns,
+        details: {
+          peephole: $("optPeephole").checked,
+          inliner: $("optInliner").checked,
+          jumpdestRemover: $("optJumpdestRemover").checked,
+          orderLiterals: $("optOrderLiterals").checked,
+          deduplicate: $("optDeduplicate").checked,
+          cse: $("optCse").checked,
+          constantOptimizer: $("optConstantOptimizer").checked,
+          yul: $("optYul").checked,
+          simpleCounterForLoopUncheckedIncrement: $("optSimpleCounter").checked,
+          ...(Object.keys(yulDetails).length ? { yulDetails } : {}),
+        },
+      };
+
+      const outputFields = ["abi", "evm.bytecode.object"];
+      if ($("outMetadata").checked) outputFields.push("metadata");
+      if ($("outDeployedBytecode").checked) outputFields.push("evm.deployedBytecode.object");
+
+      const settings = {
+        optimizer,
+        viaIR: $("viaIR").checked,
+        metadata: {
+          bytecodeHash: $("bytecodeHash").value,
+          appendCBOR: $("appendCBOR").checked,
+          useLiteralContent: $("useLiteralContent").checked,
+        },
+        debug: {
+          revertStrings: $("revertStrings").value,
+        },
+        outputSelection: {
+          "*": {
+            "*": outputFields,
+          },
+        },
+      };
+
+      const evmVersion = $("evmVersion").value;
+      if (evmVersion) settings.evmVersion = evmVersion;
+
+      const stopAfter = $("stopAfter").value;
+      if (stopAfter) settings.stopAfter = stopAfter;
+
+      return settings;
+    }
+
+    async function ensureTargetNetwork() {
+      if (networkSelect.value === "wallet") return null;
+
+      const chain = allChains[Number(networkSelect.value)];
+      if (!chain) return null;
+
+      const currentHex = await window.ethereum.request({ method: "eth_chainId" });
+      if (currentHex?.toLowerCase() === chain.chainIdHex.toLowerCase()) {
+        return chain;
+      }
+
+      statusEl.textContent = `Switching wallet to ${chain.name}...`;
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: chain.chainIdHex }],
+        });
+      } catch (switchErr) {
+        if (switchErr?.code === 4902 || switchErr?.data?.originalError?.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [
+              {
+                chainId: chain.chainIdHex,
+                chainName: chain.name,
+                nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+                rpcUrls: [chain.rpcUrl],
+                blockExplorerUrls: chain.explorer ? [chain.explorer] : [],
+              },
+            ],
+          });
+        } else {
+          throw switchErr;
+        }
+      }
+
+      return chain;
+    }
+
+    const workerCode = `
+      let compileFn = null;
+
+      self.onmessage = async (e) => {
+        const { id, soljsonUrl, standardInput } = e.data;
+        try {
+          if (!compileFn) {
+            importScripts(soljsonUrl);
+            if (self.Module && self.Module.calledRun !== true) {
+              await new Promise((resolve) => {
+                const prev = self.Module.onRuntimeInitialized;
+                self.Module.onRuntimeInitialized = () => {
+                  if (prev) prev();
+                  resolve();
+                };
+              });
+            }
+            compileFn = self.Module.cwrap("solidity_compile", "string", ["string", "number", "number"]);
+          }
+          const rawOutput = compileFn(JSON.stringify(standardInput), 0, 0);
+          self.postMessage({ id, ok: true, output: JSON.parse(rawOutput) });
+        } catch (err) {
+          self.postMessage({ id, ok: false, error: err.message || String(err) });
+        }
+      };
+    `;
+
+    const compilerWorker = new Worker(
+      URL.createObjectURL(new Blob([workerCode], { type: "application/javascript" }))
+    );
+
+    let reqId = 0;
+    const pendingCompiles = new Map();
+
+    compilerWorker.onmessage = (e) => {
+      const { id, ok, output, error } = e.data;
+      const pending = pendingCompiles.get(id);
+      if (!pending) return;
+      pendingCompiles.delete(id);
+      ok ? pending.resolve(output) : pending.reject(new Error(error));
+    };
+
+    function compileInWorker(source) {
+      const id = ++reqId;
+      const standardInput = {
+        language: "Solidity",
+        sources: {
+          "Contract.sol": { content: source },
+        },
+        settings: buildCompilerSettings(),
+      };
+
+      return new Promise((resolve, reject) => {
+        pendingCompiles.set(id, { resolve, reject });
+        compilerWorker.postMessage({ id, soljsonUrl: SOLJSON_URL, standardInput });
+      });
+    }
+
+    function setBusy(busy) {
+      deployBtn.disabled = busy;
+      compileOnlyBtn.disabled = busy;
+    }
+
+    compileOnlyBtn.addEventListener("click", async () => {
+      outputEl.className = "";
+      outputEl.textContent = "";
+      setBusy(true);
+
+      try {
+        const source = solSourceInput.value.trim();
+        const contractName = contractNameInput.value.trim();
+        if (!source) throw new Error("Solidity source is empty.");
+        if (!contractName) throw new Error("Contract name is required.");
+
+        statusEl.textContent = "Loading WASM compiler & compiling...";
+        const compiledOutput = await compileInWorker(source);
+
+        const errors = compiledOutput.errors?.filter((err) => err.severity === "error");
+        if (errors?.length) {
+          throw new Error(errors.map((e) => e.formattedMessage).join("\n"));
+        }
+
+        const warnings = $("outWarnings").checked
+          ? (compiledOutput.errors?.filter((err) => err.severity === "warning").map((w) => w.formattedMessage) ?? [])
+          : [];
+
+        const contractArtifact = compiledOutput.contracts?.["Contract.sol"]?.[contractName];
+        if (!contractArtifact) {
+          const available = Object.keys(compiledOutput.contracts?.["Contract.sol"] || {});
+          throw new Error(
+            `Contract "${contractName}" not found. Available contracts: ${available.join(", ") || "none"}`
+          );
+        }
+
+        const result = {
+          contractName,
+          abi: contractArtifact.abi,
+          ...($("outBytecode").checked ? { bytecode: contractArtifact.evm?.bytecode?.object ?? "" } : {}),
+          ...($("outDeployedBytecode").checked ? { deployedBytecode: contractArtifact.evm?.deployedBytecode?.object ?? "" } : {}),
+          ...($("outMetadata").checked ? { metadata: contractArtifact.metadata ?? "" } : {}),
+          ...(warnings.length ? { warnings } : {}),
+        };
+
+        statusEl.textContent = "Compiled";
+        outputEl.className = "success";
+        outputEl.textContent = JSON.stringify(result, null, 2);
+      } catch (err) {
+        statusEl.textContent = "Failed";
+        outputEl.className = "error";
+        outputEl.textContent = err.message || String(err);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    async function compileAndDeploy(source, contractName, args = []) {
+      if (!window.ethereum) {
+        throw new Error("No injected wallet found (window.ethereum is undefined).");
+      }
+
+      const compiledOutput = await compileInWorker(source);
+
+      const errors = compiledOutput.errors?.filter((err) => err.severity === "error");
+      if (errors?.length) {
+        throw new Error(errors.map((e) => e.formattedMessage).join("\n"));
+      }
+
+      const warnings = $("outWarnings").checked
+        ? (compiledOutput.errors?.filter((err) => err.severity === "warning").map((w) => w.formattedMessage) ?? [])
+        : [];
+
+      const contractArtifact = compiledOutput.contracts?.["Contract.sol"]?.[contractName];
+      if (!contractArtifact) {
+        const available = Object.keys(compiledOutput.contracts?.["Contract.sol"] || {});
+        throw new Error(
+          `Contract "${contractName}" not found. Available contracts: ${available.join(", ") || "none"}`
+        );
+      }
+
+      const abi = contractArtifact.abi;
+      const bytecode = contractArtifact.evm.bytecode.object;
+      if (!bytecode) {
+        throw new Error(`Contract "${contractName}" produced empty bytecode (abstract or interface).`);
+      }
+
+      const selectedChain = await ensureTargetNetwork();
+
+      statusEl.textContent = "Confirm transaction in wallet...";
+      const provider = new window.ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+      const network = await provider.getNetwork();
+
+      const factory = new window.ethers.ContractFactory(abi, bytecode, signer);
+      const contract = await factory.deploy(...args);
+
+      statusEl.textContent = "Waiting for transaction confirmation...";
+      await contract.waitForDeployment();
+
+      const address = await contract.getAddress();
+      const txHash = contract.deploymentTransaction()?.hash ?? "";
+      const explorerUrl = selectedChain?.explorer
+        ? `${selectedChain.explorer}/address/${address}`
+        : "";
+
+      return {
+        address,
+        txHash,
+        chainId: network.chainId.toString(),
+        chainName: selectedChain?.name ?? "",
+        explorerUrl,
+        abi,
+        ...($("outMetadata").checked ? { metadata: contractArtifact.metadata ?? "" } : {}),
+        ...(warnings.length ? { warnings } : {}),
+      };
+    }
+
+    deployBtn.addEventListener("click", async () => {
+      outputEl.className = "";
+      outputEl.textContent = "";
+      setBusy(true);
+
+      try {
+        const source = solSourceInput.value.trim();
+        const contractName = contractNameInput.value.trim();
+        const rawArgs = constructorArgsInput.value.trim();
+
+        if (!source) throw new Error("Solidity source is empty.");
+        if (!contractName) throw new Error("Contract name is required.");
+
+        let args = [];
+        if (rawArgs) {
+          args = JSON.parse(rawArgs);
+          if (!Array.isArray(args)) {
+            throw new Error("Constructor args must be a valid JSON array.");
+          }
+        }
+
+        statusEl.textContent = "Loading WASM compiler & compiling...";
+        const result = await compileAndDeploy(source, contractName, args);
+
+        statusEl.textContent = "Deployed";
+        outputEl.className = "success";
+        outputEl.textContent = JSON.stringify(result, null, 2);
+      } catch (err) {
+        statusEl.textContent = "Failed";
+        outputEl.className = "error";
+        outputEl.textContent = err.message || String(err);
+      } finally {
+        setBusy(false);
+      }
+    });
+  </script>
+</body>
+</html>
