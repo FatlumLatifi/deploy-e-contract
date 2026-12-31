@@ -184,7 +184,29 @@ export const SUPP_Chains =
           "address": "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42"
         }
       ]
+    },
+    {
+  key: "IMX",
+  chainId: 13371,
+  chainIdHex: "0x343b",
+  name: "Immutable zkEVM",
+  rpcUrl: "https://rpc.immutable.com",
+  explorer: "https://explorer.immutable.com",
+  tokens: [
+    {
+      name: "Immutable",
+      symbol: "IMX",
+      decimals: 18,
+      address: "0x0000000000000000000000000000000000000000" // native gas token
+    },
+    {
+      name: "USD Coin",
+      symbol: "USDC",
+      decimals: 6,
+      address: "0x6de8aCC0D406837030CE4dd28e7c08C5a96a30d2" // bridged USDC on Immutable zkEVM
     }
+  ]
+}
   ];
 
 
